@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Roboto",
+    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #030810;
+  color: #e0f0f5;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+@layer base {
+  :root {
+    /* Eagle Eye palette — Pastel Cyan primary */
+    --background: 210 40% 4%;
+    --foreground: 190 60% 92%;
+    --card: 210 40% 6%;
+    --card-foreground: 190 60% 92%;
+    --popover: 210 40% 6%;
+    --popover-foreground: 190 60% 92%;
+    --primary: 188 85% 48%;          /* cyan-400 pastel */
+    --primary-foreground: 210 40% 4%;
+    --secondary: 210 35% 10%;
+    --secondary-foreground: 190 50% 82%;
+    --muted: 210 35% 8%;
+    --muted-foreground: 200 35% 52%;
+    --accent: 188 85% 48%;           /* cyan-400 */
+    --accent-foreground: 210 40% 4%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 190 60% 92%;
+    --border: 200 40% 18%;
+    --input: 210 35% 8%;
+    --ring: 188 85% 48%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-[#030810] text-[#e0f0f5]; }
+}

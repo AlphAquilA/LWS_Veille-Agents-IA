@@ -1,0 +1,155 @@
+{
+  "app_name": "Veille IA Agents",
+  "language": "fr",
+  "theme": {
+    "mode": "dark",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) with Retro-Futurism/Cyber nuances",
+    "description": "A clean, dark, high-density control room dashboard for monitoring AI agents news. Professional, cutting-edge, uncluttered."
+  },
+  "colors": {
+    "background": {
+      "main": "bg-zinc-950",
+      "sidebar": "bg-zinc-950",
+      "card": "bg-zinc-900",
+      "ai_surface": "bg-indigo-950/20"
+    },
+    "text": {
+      "primary": "text-zinc-50",
+      "secondary": "text-zinc-400",
+      "muted": "text-zinc-500",
+      "accent": "text-indigo-400"
+    },
+    "border": {
+      "default": "border-zinc-800",
+      "hover": "border-zinc-700",
+      "ai_glow": "border-indigo-500/50"
+    },
+    "primary": {
+      "base": "bg-indigo-600",
+      "hover": "hover:bg-indigo-500",
+      "text": "text-white"
+    },
+    "tags": {
+      "high_relevance": "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+      "medium_relevance": "bg-amber-500/10 text-amber-400 border-amber-500/20",
+      "low_relevance": "bg-zinc-500/10 text-zinc-400 border-zinc-500/20"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "font-sans (Cabinet Grotesk, Clash Display, or system UI)",
+      "body": "font-sans (IBM Plex Sans, Inter alternative)",
+      "mono": "font-mono (JetBrains Mono, Roboto Mono)"
+    },
+    "hierarchy": {
+      "h1": "text-3xl font-bold tracking-tight text-zinc-50",
+      "h2": "text-xl font-semibold tracking-tight text-zinc-100",
+      "h3": "text-lg font-medium text-zinc-200",
+      "body": "text-sm text-zinc-400 leading-relaxed",
+      "small": "text-xs font-mono tracking-wider uppercase text-zinc-500"
+    }
+  },
+  "layout": {
+    "strategy": "Control Room Grid",
+    "sidebar": "Fixed left sidebar, 260px width, border-r border-zinc-800, p-4 flex flex-col gap-2",
+    "main_content": "ml-[260px] min-h-screen p-8 max-w-[1400px] mx-auto",
+    "grid_system": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "spacing": "Use p-6 for panels, gap-4 for lists, gap-6 for macro layout."
+  },
+  "components": {
+    "sidebar_nav": {
+      "active_link": "bg-zinc-900 text-indigo-400 font-medium rounded-md px-3 py-2 flex items-center gap-3",
+      "inactive_link": "text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-50 rounded-md px-3 py-2 flex items-center gap-3 transition-colors"
+    },
+    "search_section": {
+      "bar": "Relative wrapper, w-full, lucide Search icon left, bg-zinc-900 border border-zinc-800 rounded-lg focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all",
+      "input": "w-full bg-transparent pl-10 pr-4 py-3 text-sm text-zinc-50 placeholder:text-zinc-500 focus:outline-none",
+      "chips": "flex flex-wrap gap-2 mt-3"
+    },
+    "source_selector": {
+      "container": "flex flex-wrap gap-2 mb-6",
+      "button_active": "bg-zinc-800 border-zinc-700 text-zinc-50 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2",
+      "button_inactive": "bg-transparent border border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-300 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2"
+    },
+    "mode_toggle": {
+      "description": "Tabs or segmented control to choose API, Scraping, or Les deux (Both).",
+      "style": "bg-zinc-900 p-1 rounded-lg inline-flex"
+    },
+    "news_card": {
+      "wrapper": "bg-zinc-900 border border-zinc-800 rounded-xl p-5 hover:border-zinc-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col gap-3 group",
+      "header": "flex justify-between items-start",
+      "title": "text-base font-semibold text-zinc-100 group-hover:text-indigo-400 transition-colors line-clamp-2",
+      "meta": "flex items-center gap-3 text-xs text-zinc-500 font-mono",
+      "excerpt": "text-sm text-zinc-400 line-clamp-3",
+      "footer": "flex justify-between items-center mt-auto pt-4 border-t border-zinc-800/50",
+      "action_button": "text-xs font-medium text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+    },
+    "ai_summary_panel": {
+      "wrapper": "bg-indigo-950/10 border border-indigo-500/20 rounded-xl p-6 relative overflow-hidden",
+      "glow": "absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-cyan-400",
+      "title": "text-sm font-mono tracking-wider uppercase text-indigo-400 mb-4 flex items-center gap-2"
+    }
+  },
+  "interactions_and_motion": {
+    "hover": "All interactive elements MUST have explicit hover text/bg color changes. Hover states must be lighter than active states.",
+    "transitions": "Use transition-all duration-200 ease-in-out for buttons, cards, and inputs.",
+    "loading": "Use pulsing skeleton loaders (animate-pulse bg-zinc-800 rounded-md) while fetching news. Avoid generic spinners.",
+    "entrance": "Staggered fade-in-up for news cards (initial opacity-0 translate-y-4)."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "mapping": {
+      "HackerNews": "SquareTerminal",
+      "Reddit": "MessageSquare",
+      "GitHub": "Github",
+      "Twitter": "Twitter",
+      "YouTube": "Youtube",
+      "ProductHunt": "Rocket",
+      "arXiv": "FileText",
+      "Settings": "Settings",
+      "History": "History",
+      "Search": "Search",
+      "AI": "Sparkles"
+    },
+    "note": "Use lucide-react. If specific brand logos are absolutely necessary and missing in Lucide, use react-icons/si."
+  },
+  "terminology_fr": {
+    "search_placeholder": "Rechercher des agents IA, frameworks...",
+    "sources": "Sources",
+    "search_mode": "Mode de recherche",
+    "mode_api": "API",
+    "mode_scraping": "Scraping",
+    "mode_both": "Les deux",
+    "fetch_button": "Lancer la veille",
+    "ai_analysis": "Analyse IA",
+    "global_summary": "Résumé global de la veille",
+    "settings": "Paramètres",
+    "history": "Historique",
+    "api_keys": "Clés API",
+    "relevance": "Pertinence",
+    "high": "Élevée",
+    "medium": "Moyenne",
+    "low": "Faible",
+    "read_more": "Lire l'article"
+  },
+  "testing": {
+    "data_testid_rules": "ALL interactive elements MUST include a data-testid attribute in kebab-case.",
+    "examples": [
+      "data-testid='search-input'",
+      "data-testid='source-toggle-github'",
+      "data-testid='fetch-news-button'",
+      "data-testid='ai-analyze-button'",
+      "data-testid='settings-nav-link'"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. Read this design_guidelines.json file completely.",
+    "2. Setup React frontend and FastAPI backend with MongoDB.",
+    "3. Apply the dark tech theme (zinc-950 base, indigo-500 primary, zinc-900 cards).",
+    "4. Ensure ALL UI text is in French as defined in terminology_fr.",
+    "5. Build the dashboard layout: 260px fixed sidebar and main content area.",
+    "6. Build the Search Section with Mode Toggle (API/Scraping/Both) and Source Selector chips.",
+    "7. Build the Results Feed utilizing the news_card styles and the AI Analysis panel.",
+    "8. Implement data-testid on all interactive elements."
+  ]
+}
