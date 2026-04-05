@@ -156,7 +156,7 @@ export default function Dashboard() {
 
   // Filters
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [relevanceFilter, setRelevanceFilter] = useState("all");
+  const [relevanceFilter, setRelevanceFilter] = useState("high");
   const [sortBy, setSortBy] = useState("date");
   const [viewMode, setViewMode] = useState("grid");
   const [currentPage, setCurrentPage] = useState(1);
@@ -248,7 +248,7 @@ export default function Dashboard() {
     setGlobalSummary("");
     setResultCount(null);
     setSourceFilter("all");
-    setRelevanceFilter("all");
+    setRelevanceFilter("high");
     setCurrentPage(1);
     try {
       const res = await api.post(`${API}/search`, {
@@ -280,7 +280,7 @@ export default function Dashboard() {
     setResultCount(lastVeille.result_count);
     setGlobalSummary("");
     setSourceFilter("all");
-    setRelevanceFilter("all");
+    setRelevanceFilter("high");
     setCurrentPage(1);
     setLastVeille(prev => ({ ...prev, loaded: true }));
   };
