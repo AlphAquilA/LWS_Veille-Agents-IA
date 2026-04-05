@@ -331,6 +331,35 @@ export default function Dashboard() {
   };
 
   // ─── Export PDF ───────────────────────────────────────────────
+  const handleExportMarkdown = () => {
+    const date = new Date().toISOString().slice(0, 10);
+    const query = selectedKeywords.slice(0, 3).join(", ") || "Veille IA Agents";
+    const lines = [
+      `# Veille IA Agents — ${date}`,
+      `> **Sujet :** ${query}  `,
+      `> **Articles :** ${filteredResults.length} (filtre actif)`,
+      "",
+    ];
+    filteredResults.forEach(item => {
+      const title = item.title_fr || item.title;
+      const excerpt = item.excerpt_fr || item.excerpt;
+      const source = SOURCE_CONFIG[item.source]?.label || item.source;
+      const rel = { high: "🔴 Élevée", medium: "🟡 Moyenne", low: "⚪ Faible" }[item.relevance_level] || "";
+      lines.push(`## ${title}`);
+      lines.push(`- **Source :** ${source}${item.published_at ? `  ·  ${formatDate(item.published_at)}` : ""}`);
+      if (rel) lines.push(`- **Pertinence :** ${rel}`);
+      lines.push(`- **Lien :** ${item.url}`);
+      if (excerpt) lines.push(``, `> ${excerpt.replace(/\n/g, " ")}`);
+      lines.push("", "---", "");
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `veille-ia-${date}.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   const handleExportPDF = () => {
     const doc = new jsPDF("p", "mm", "a4");
     const W = 210;
@@ -785,6 +814,10 @@ export default function Dashboard() {
               <button onClick={handleExport} data-testid="export-csv-btn"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-zinc-800 border border-zinc-700 text-zinc-300 rounded-lg hover:border-zinc-600 hover:text-zinc-100 transition-all">
                 <Download size={13} /> CSV
+              </button>
+              <button onClick={handleExportMarkdown} data-testid="export-md-btn"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-zinc-800 border border-zinc-700 text-zinc-300 rounded-lg hover:border-zinc-600 hover:text-zinc-100 transition-all">
+                <FileDown size={13} /> MD
               </button>
               <button onClick={handleExportPDF} data-testid="export-pdf-btn"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-all"
