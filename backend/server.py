@@ -21,9 +21,11 @@ from datetime import datetime, timezone
 from models import (
     NewsItem, SearchRequest, AIAnalyzeRequest, AIGlobalSummaryRequest,
     SettingsUpdate, KeywordAdd, SavedSearchCreate,
-    FavoriteCreate, FavoriteUpdate, DigestConfigUpdate,
+    FavoriteCreate, FavoriteUpdate, DigestConfigUpdate, VeilleAutoConfig,
+    UserCreate, UserLogin, Token,
 )
 from ai_service import translate_and_tag_items, analyze_article, generate_global_summary
+from auth import hash_password, verify_password, create_access_token, get_current_user
 from scrapers.hackernews import fetch_hackernews
 from scrapers.reddit import fetch_reddit
 from scrapers.arxiv import fetch_arxiv
@@ -47,8 +49,11 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    config = await get_digest_config()
-    reschedule_digest(config.get("hour", 7), config.get("minute", 0))
+    digest_config = await get_digest_config()
+    reschedule_digest(digest_config.get("hour", 7), digest_config.get("minute", 0))
+    veille_config = await get_veille_config()
+    if veille_config.get("enabled"):
+        reschedule_veille(veille_config.get("hour", 8), veille_config.get("minute", 0))
     if not scheduler.running:
         scheduler.start()
     logger.info("Scheduler started.")
@@ -70,7 +75,8 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
         content={"detail": "Trop de requêtes. Réessaie dans une minute."},
     )
 
-api_router = APIRouter(prefix="/api")
+auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
+api_router = APIRouter(prefix="/api", dependencies=[Depends(get_current_user)])
 
 DEFAULT_KEYWORDS = [
     "agent", "agents", "agentic", "automation", "autonomous",
@@ -91,9 +97,37 @@ async def get_settings():
             "default_sources": ["hackernews", "reddit", "arxiv", "github", "web"],
             "default_mode": "scraping",
             "ai_provider": "anthropic",
-            "ai_model": "claude-4-sonnet-20250514"
+            "ai_model": "claude-haiku-4-5-20251001"
         }
     return doc
+
+
+@auth_router.post("/register", response_model=Token)
+async def register(body: UserCreate):
+    existing = await db.users.find_one({"username": body.username})
+    if existing:
+        raise HTTPException(status_code=400, detail="Nom d'utilisateur déjà pris")
+    count = await db.users.count_documents({})
+    if count >= 1:
+        raise HTTPException(status_code=403, detail="Inscription désactivée — un compte existe déjà")
+    hashed = hash_password(body.password)
+    await db.users.insert_one({"username": body.username, "password": hashed})
+    token = create_access_token(body.username)
+    return Token(access_token=token, username=body.username)
+
+
+@auth_router.post("/login", response_model=Token)
+async def login(body: UserLogin):
+    user = await db.users.find_one({"username": body.username})
+    if not user or not verify_password(body.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Identifiants incorrects")
+    token = create_access_token(body.username)
+    return Token(access_token=token, username=body.username)
+
+
+@auth_router.get("/me")
+async def me(username: str = Depends(get_current_user)):
+    return {"username": username}
 
 
 @api_router.get("/")
@@ -107,7 +141,7 @@ async def search(request: Request, body: SearchRequest):
     settings = await get_settings()
     api_keys = settings.get("api_keys", {})
     ai_provider = settings.get("ai_provider", "anthropic")
-    ai_model = settings.get("ai_model", "claude-4-sonnet-20250514")
+    ai_model = settings.get("ai_model", "claude-haiku-4-5-20251001")
 
     keywords = body.keywords if body.keywords else DEFAULT_KEYWORDS
     if body.query:
@@ -162,7 +196,7 @@ async def search(request: Request, body: SearchRequest):
 
     # Translate and tag
     if body.translate and unique_results:
-        emergent_key = os.environ.get("EMERGENT_LLM_KEY", "")
+        emergent_key = os.environ.get("ANTHROPIC_API_KEY", "")
         user_key = api_keys.get(ai_provider, "")
         ai_key = user_key or emergent_key
         if ai_key:
@@ -196,9 +230,9 @@ async def ai_analyze(request: Request, body: AIAnalyzeRequest):
     settings = await get_settings()
     api_keys = settings.get("api_keys", {})
     ai_provider = settings.get("ai_provider", "anthropic")
-    ai_model = settings.get("ai_model", "claude-4-sonnet-20250514")
+    ai_model = settings.get("ai_model", "claude-haiku-4-5-20251001")
 
-    emergent_key = os.environ.get("EMERGENT_LLM_KEY", "")
+    emergent_key = os.environ.get("ANTHROPIC_API_KEY", "")
     user_key = api_keys.get(ai_provider, "")
     ai_key = user_key or emergent_key
 
@@ -215,9 +249,9 @@ async def ai_summary(request: Request, body: AIGlobalSummaryRequest):
     settings = await get_settings()
     api_keys = settings.get("api_keys", {})
     ai_provider = settings.get("ai_provider", "anthropic")
-    ai_model = settings.get("ai_model", "claude-4-sonnet-20250514")
+    ai_model = settings.get("ai_model", "claude-haiku-4-5-20251001")
 
-    emergent_key = os.environ.get("EMERGENT_LLM_KEY", "")
+    emergent_key = os.environ.get("ANTHROPIC_API_KEY", "")
     user_key = api_keys.get(ai_provider, "")
     ai_key = user_key or emergent_key
 
@@ -389,8 +423,8 @@ async def run_daily_digest():
     settings = await get_settings()
     api_keys = settings.get("api_keys", {})
     ai_provider = settings.get("ai_provider", "anthropic")
-    ai_model = settings.get("ai_model", "claude-4-sonnet-20250514")
-    emergent_key = os.environ.get("EMERGENT_LLM_KEY", "")
+    ai_model = settings.get("ai_model", "claude-haiku-4-5-20251001")
+    emergent_key = os.environ.get("ANTHROPIC_API_KEY", "")
     ai_key = api_keys.get(ai_provider, "") or emergent_key
 
     keywords = config.get("keywords") or DEFAULT_KEYWORDS
@@ -499,6 +533,146 @@ async def get_digest_history():
     return await db.digest_history.find({}, {"_id": 0}).sort("sent_at", -1).limit(30).to_list(30)
 
 
+# ─── Veille Automatique ───────────────────────────────────────────
+
+DEFAULT_VEILLE_CONFIG = {
+    "enabled": False,
+    "hour": 8,
+    "minute": 0,
+    "sources": ["hackernews", "reddit", "arxiv", "github", "web"],
+    "keywords": DEFAULT_KEYWORDS,
+    "mode": "scraping",
+    "query": "",
+    "max_results": 50,
+}
+
+
+async def get_veille_config() -> dict:
+    doc = await db.veille_config.find_one({"_id": "veille_config"}, {"_id": 0})
+    if not doc:
+        return DEFAULT_VEILLE_CONFIG.copy()
+    return {**DEFAULT_VEILLE_CONFIG, **doc}
+
+
+def reschedule_veille(hour: int, minute: int = 0):
+    if scheduler.get_job("daily_veille"):
+        scheduler.remove_job("daily_veille")
+    scheduler.add_job(
+        run_daily_veille,
+        CronTrigger(hour=hour, minute=minute, timezone="Europe/Paris"),
+        id="daily_veille",
+        replace_existing=True,
+    )
+    logger.info(f"Veille auto scheduled at {hour:02d}:{minute:02d} Europe/Paris")
+
+
+async def run_daily_veille(force: bool = False):
+    config = await get_veille_config()
+    if not force and not config.get("enabled"):
+        logger.info("Veille auto disabled — skipping.")
+        return {"skipped": True}
+
+    settings = await get_settings()
+    api_keys = settings.get("api_keys", {})
+    ai_provider = settings.get("ai_provider", "anthropic")
+    ai_model = settings.get("ai_model", "claude-haiku-4-5-20251001")
+    ai_key = api_keys.get(ai_provider, "") or os.environ.get("ANTHROPIC_API_KEY", "")
+
+    keywords = config.get("keywords") or DEFAULT_KEYWORDS
+    sources = config.get("sources") or ["hackernews", "reddit", "arxiv", "github", "web"]
+    mode = config.get("mode", "scraping")
+    query = config.get("query", "")
+    max_results = config.get("max_results", 50)
+    keywords_lower = [k.lower() for k in keywords[:20]]
+
+    tasks = []
+    if mode in ["scraping", "both"]:
+        if "hackernews" in sources: tasks.append(fetch_hackernews(keywords_lower))
+        if "reddit" in sources: tasks.append(fetch_reddit(keywords_lower))
+        if "arxiv" in sources: tasks.append(fetch_arxiv(keywords_lower))
+        if "github" in sources: tasks.append(fetch_github_trending(keywords_lower))
+        if "youtube" in sources: tasks.append(fetch_youtube(keywords_lower, api_keys.get("youtube", "")))
+        web_sites = [s for s in sources if s in ["web", "yesweprompt", "anthropic", "openai", "huggingface", "producthunt", "twitter"]]
+        if web_sites: tasks.append(fetch_web_search(query, keywords_lower, web_sites))
+    if mode in ["api", "both"]:
+        if api_keys.get("perplexity"):
+            from scrapers.perplexity import fetch_perplexity
+            tasks.append(fetch_perplexity(query, keywords_lower, api_keys["perplexity"]))
+
+    all_results = []
+    if tasks:
+        results_list = await asyncio.gather(*tasks, return_exceptions=True)
+        for r in results_list:
+            if isinstance(r, list): all_results.extend(r)
+            elif isinstance(r, Exception): logger.warning(f"Veille auto scraper error: {r}")
+
+    seen = set()
+    unique = []
+    for item in all_results:
+        if item.url and item.url not in seen:
+            seen.add(item.url)
+            unique.append(item)
+
+    unique.sort(key=lambda x: x.published_at or "", reverse=True)
+    unique = unique[:max_results]
+
+    if ai_key and unique:
+        unique = await translate_and_tag_items(unique, keywords, ai_key, ai_provider, ai_model)
+
+    now = datetime.now(timezone.utc)
+    history_doc = {
+        "id": str(uuid.uuid4()),
+        "query": query,
+        "keywords": keywords[:10],
+        "sources": sources,
+        "mode": mode,
+        "timestamp": now.isoformat(),
+        "result_count": len(unique),
+        "items": [item.model_dump() for item in unique],
+        "auto": True,
+    }
+    await db.search_history.insert_one(history_doc)
+    logger.info(f"Veille auto completed: {len(unique)} articles saved.")
+    return {"success": True, "count": len(unique), "search_id": history_doc["id"]}
+
+
+@api_router.get("/veille/config")
+async def get_veille_config_route():
+    return await get_veille_config()
+
+
+@api_router.put("/veille/config")
+async def update_veille_config(data: VeilleAutoConfig):
+    await db.veille_config.replace_one(
+        {"_id": "veille_config"},
+        {"_id": "veille_config", **data.model_dump()},
+        upsert=True,
+    )
+    if data.enabled:
+        reschedule_veille(data.hour, data.minute)
+    elif scheduler.get_job("daily_veille"):
+        scheduler.remove_job("daily_veille")
+    return {"success": True}
+
+
+@api_router.post("/veille/run")
+@limiter.limit("3/hour")
+async def run_veille_now(request: Request):
+    return await run_daily_veille(force=True)
+
+
+@api_router.get("/veille/latest")
+async def get_veille_latest():
+    doc = await db.search_history.find_one(
+        {"auto": True},
+        {"_id": 0},
+        sort=[("timestamp", -1)],
+    )
+    if not doc:
+        return {"found": False}
+    return {"found": True, **doc}
+
+
 _origins_raw = os.environ.get("CORS_ORIGINS", "http://localhost:3000")
 ALLOWED_ORIGINS = [o.strip() for o in _origins_raw.split(",") if o.strip()]
 
@@ -511,6 +685,7 @@ app.add_middleware(
 )
 app.add_middleware(SlowAPIMiddleware)
 
+app.include_router(auth_router)
 app.include_router(api_router)
 
 

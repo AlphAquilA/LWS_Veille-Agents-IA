@@ -1,5 +1,5 @@
-import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, Settings, History, Eye, Heart } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { LayoutDashboard, Settings, History, Eye, Heart, LogOut } from "lucide-react";
 
 const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
@@ -10,6 +10,14 @@ const navItems = [
 
 export default function Sidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const username = localStorage.getItem("veille_user") || "admin";
+
+  const handleLogout = () => {
+    localStorage.removeItem("veille_token");
+    localStorage.removeItem("veille_user");
+    navigate("/login");
+  };
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-[260px] border-r flex flex-col p-4 z-50"
@@ -59,7 +67,23 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="mt-auto pt-4 border-t" style={{ borderColor: "rgba(34, 200, 220, 0.12)" }}>
+      <div className="mt-auto pt-4 border-t flex flex-col gap-2" style={{ borderColor: "rgba(34, 200, 220, 0.12)" }}>
+        <div className="flex items-center gap-2 px-2 mb-1">
+          <div className="w-6 h-6 rounded-full bg-indigo-600/30 border border-indigo-500/30 flex items-center justify-center flex-shrink-0">
+            <span className="text-xs text-indigo-300 font-bold">{username[0]?.toUpperCase()}</span>
+          </div>
+          <span className="text-xs font-mono truncate" style={{ color: "rgba(160, 200, 215, 0.70)" }}>{username}</span>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs transition-colors w-full text-left"
+          style={{ color: "rgba(160, 200, 215, 0.50)" }}
+          onMouseEnter={e => { e.currentTarget.style.background = "rgba(220, 50, 50, 0.12)"; e.currentTarget.style.color = "#f87171"; }}
+          onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(160, 200, 215, 0.50)"; }}
+        >
+          <LogOut size={14} />
+          Déconnexion
+        </button>
         <p className="text-xs font-mono px-2" style={{ color: "rgba(50, 120, 140, 0.60)" }}>v1.0 — Veille IA Agents</p>
       </div>
     </aside>

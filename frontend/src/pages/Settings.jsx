@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Eye, EyeOff, Save, CheckCircle, Key, Bot, Globe, Mail, Clock, Send, History, ToggleLeft, ToggleRight, FlaskConical } from "lucide-react";
-import axios from "axios";
+import { Settings as SettingsIcon, Eye, EyeOff, Save, CheckCircle, Key, Bot, Globe, Mail, Clock, Send, History, ToggleLeft, ToggleRight, FlaskConical, RefreshCw, Play } from "lucide-react";
+import api from "../utils/api";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -75,8 +75,22 @@ export default function Settings() {
   const [testResult, setTestResult] = useState(null);
   const [digestHistory, setDigestHistory] = useState([]);
 
+  // Veille auto state
+  const [veille, setVeille] = useState({
+    enabled: false,
+    hour: 8,
+    minute: 0,
+    sources: ["hackernews", "reddit", "arxiv", "github", "web"],
+    mode: "scraping",
+    query: "",
+    max_results: 50,
+  });
+  const [veilleSaved, setVeilleSaved] = useState(false);
+  const [runningVeille, setRunningVeille] = useState(false);
+  const [runResult, setRunResult] = useState(null);
+
   useEffect(() => {
-    axios.get(`${API}/settings`).then(res => {
+    api.get(`${API}/settings`).then(res => {
       setSettings(prev => ({
         ...prev,
         ...res.data,
@@ -84,12 +98,16 @@ export default function Settings() {
       }));
     }).catch(() => {}).finally(() => setLoading(false));
 
-    axios.get(`${API}/digest/config`).then(res => {
+    api.get(`${API}/digest/config`).then(res => {
       setDigest(prev => ({ ...prev, ...res.data }));
     }).catch(() => {});
 
-    axios.get(`${API}/digest/history`).then(res => {
+    api.get(`${API}/digest/history`).then(res => {
       setDigestHistory(res.data || []);
+    }).catch(() => {});
+
+    api.get(`${API}/veille/config`).then(res => {
+      setVeille(prev => ({ ...prev, ...res.data }));
     }).catch(() => {});
   }, []);
 
@@ -118,9 +136,42 @@ export default function Settings() {
     });
   };
 
+  const toggleVeilleSource = (sourceId) => {
+    setVeille(prev => {
+      const sources = prev.sources.includes(sourceId)
+        ? prev.sources.filter(s => s !== sourceId)
+        : [...prev.sources, sourceId];
+      return { ...prev, sources };
+    });
+  };
+
+  const handleSaveVeille = async () => {
+    try {
+      await api.put(`${API}/veille/config`, veille);
+      setVeilleSaved(true);
+      setTimeout(() => setVeilleSaved(false), 3000);
+    } catch (e) { console.error("Veille save error:", e); }
+  };
+
+  const handleRunVeille = async () => {
+    setRunningVeille(true);
+    setRunResult(null);
+    try {
+      const res = await api.post(`${API}/veille/run`);
+      setRunResult(res.data.success
+        ? { ok: true, msg: `Veille terminée — ${res.data.count} articles collectés` }
+        : { ok: false, msg: "Erreur lors de la veille" }
+      );
+    } catch (e) {
+      setRunResult({ ok: false, msg: "Erreur lors du lancement" });
+    } finally {
+      setRunningVeille(false);
+    }
+  };
+
   const handleSave = async () => {
     try {
-      await axios.put(`${API}/settings`, settings);
+      await api.put(`${API}/settings`, settings);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
@@ -130,7 +181,7 @@ export default function Settings() {
 
   const handleSaveDigest = async () => {
     try {
-      await axios.put(`${API}/digest/config`, digest);
+      await api.put(`${API}/digest/config`, digest);
       setDigestSaved(true);
       setTimeout(() => setDigestSaved(false), 3000);
     } catch (e) {
@@ -142,15 +193,15 @@ export default function Settings() {
     setTestingSend(true);
     setTestResult(null);
     // Save config first
-    await axios.put(`${API}/digest/config`, { ...digest, enabled: true });
+    await api.put(`${API}/digest/config`, { ...digest, enabled: true });
     try {
-      const res = await axios.post(`${API}/digest/test`);
+      const res = await api.post(`${API}/digest/test`);
       setTestResult(res.data.success
         ? { ok: true, msg: `Email envoyé avec succès à ${digest.email} !` }
         : { ok: false, msg: res.data.error || "Échec de l'envoi" }
       );
       // Refresh history
-      const hist = await axios.get(`${API}/digest/history`);
+      const hist = await api.get(`${API}/digest/history`);
       setDigestHistory(hist.data || []);
     } catch (e) {
       setTestResult({ ok: false, msg: "Erreur lors de l'envoi du test" });
@@ -483,6 +534,117 @@ export default function Settings() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* ─── VEILLE AUTOMATIQUE SECTION ─── */}
+        <div className="border-t border-zinc-800 pt-6">
+          <div className="flex items-center gap-2 mb-6">
+            <RefreshCw size={20} className="text-cyan-300" />
+            <h2 className="text-xl font-bold text-zinc-50">Veille Automatique</h2>
+          </div>
+
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-5">
+            {/* Enable toggle */}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">Activer la veille quotidienne</p>
+                <p className="text-xs text-zinc-500 mt-0.5">Scraping automatique chaque jour, résultats disponibles dans le dashboard</p>
+              </div>
+              <button
+                onClick={() => setVeille(prev => ({ ...prev, enabled: !prev.enabled }))}
+                className="transition-colors"
+              >
+                {veille.enabled
+                  ? <ToggleRight size={32} className="text-yellow-400" />
+                  : <ToggleLeft size={32} className="text-zinc-600" />}
+              </button>
+            </div>
+
+            {/* Schedule */}
+            <div>
+              <label className="text-xs font-mono uppercase tracking-wider text-zinc-500 mb-2 block">
+                Heure de lancement (fuseau Europe/Paris)
+              </label>
+              <div className="flex items-center gap-3">
+                <select
+                  value={veille.hour}
+                  onChange={e => setVeille(prev => ({ ...prev, hour: parseInt(e.target.value) }))}
+                  className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-cyan-500/60"
+                >
+                  {Array.from({ length: 24 }, (_, i) => (
+                    <option key={i} value={i}>{String(i).padStart(2, "0")}h</option>
+                  ))}
+                </select>
+                <span className="text-zinc-600 text-sm">:</span>
+                <select
+                  value={veille.minute}
+                  onChange={e => setVeille(prev => ({ ...prev, minute: parseInt(e.target.value) }))}
+                  className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-cyan-500/60"
+                >
+                  {[0, 15, 30, 45].map(m => (
+                    <option key={m} value={m}>{String(m).padStart(2, "0")}min</option>
+                  ))}
+                </select>
+                <span className="text-xs text-zinc-500">Tous les jours</span>
+              </div>
+            </div>
+
+            {/* Max results */}
+            <div>
+              <label className="text-xs font-mono uppercase tracking-wider text-zinc-500 mb-2 block">
+                Nombre max d'articles
+              </label>
+              <select
+                value={veille.max_results}
+                onChange={e => setVeille(prev => ({ ...prev, max_results: parseInt(e.target.value) }))}
+                className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-cyan-500/60"
+              >
+                {[20, 30, 50, 75, 100].map(n => (
+                  <option key={n} value={n}>{n} articles</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Sources */}
+            <div>
+              <label className="text-xs font-mono uppercase tracking-wider text-zinc-500 mb-2 block">Sources</label>
+              <div className="flex flex-wrap gap-2">
+                {ALL_SOURCES.map(({ id, name }) => (
+                  <button key={id} onClick={() => toggleVeilleSource(id)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-all ${
+                      veille.sources.includes(id)
+                        ? "bg-cyan-600/20 border-cyan-500/30 text-cyan-200"
+                        : "border-zinc-700 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Run result feedback */}
+            {runResult && (
+              <div className={`p-3 rounded-lg text-sm flex items-center gap-2 ${runResult.ok ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400" : "bg-red-500/10 border border-red-500/20 text-red-400"}`}>
+                <CheckCircle size={14} />
+                {runResult.msg}
+              </div>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex gap-3">
+              <button onClick={handleSaveVeille}
+                className="flex-1 bg-cyan-700 hover:bg-cyan-600 text-white font-semibold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 text-sm">
+                {veilleSaved ? (<><CheckCircle size={15} />Sauvegardé !</>) : (<><Save size={15} />Sauvegarder</>)}
+              </button>
+              <button onClick={handleRunVeille} disabled={runningVeille}
+                className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-xl hover:border-zinc-600 transition-all text-sm disabled:opacity-50">
+                {runningVeille
+                  ? <><RefreshCw size={15} className="animate-spin" />En cours...</>
+                  : <><Play size={15} />Lancer maintenant</>}
+              </button>
+            </div>
+          </div>
         </div>
 
       </div>

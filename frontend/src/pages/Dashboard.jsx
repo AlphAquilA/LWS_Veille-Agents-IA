@@ -6,7 +6,7 @@ import {
   List, LayoutGrid, ChevronDown, Download, Heart, Save,
   Bookmark, Trash2, ArrowUpDown, FileDown
 } from "lucide-react";
-import axios from "axios";
+import api from "../utils/api";
 import jsPDF from "jspdf";
 import NewsCard from "../components/NewsCard";
 import { sanitizeHtml } from '../utils/sanitize';
@@ -168,16 +168,22 @@ export default function Dashboard() {
   // Favorites
   const [favoriteIds, setFavoriteIds] = useState(new Set());
 
+  // Veille auto banner
+  const [lastVeille, setLastVeille] = useState(null);
+
   // Load initial data
   useEffect(() => {
-    axios.get(`${API}/settings`).then(res => {
+    api.get(`${API}/settings`).then(res => {
       if (res.data.default_sources) setSelectedSources(res.data.default_sources);
       if (res.data.default_mode) setMode(res.data.default_mode);
     }).catch(() => {});
-    axios.get(`${API}/keywords`).then(res => setCustomKeywords(res.data || [])).catch(() => {});
-    axios.get(`${API}/saved-searches`).then(res => setSavedSearches(res.data || [])).catch(() => {});
-    axios.get(`${API}/favorites`).then(res => {
+    api.get(`${API}/keywords`).then(res => setCustomKeywords(res.data || [])).catch(() => {});
+    api.get(`${API}/saved-searches`).then(res => setSavedSearches(res.data || [])).catch(() => {});
+    api.get(`${API}/favorites`).then(res => {
       setFavoriteIds(new Set((res.data || []).map(f => f.item_id)));
+    }).catch(() => {});
+    api.get(`${API}/veille/latest`).then(res => {
+      if (res.data.found) setLastVeille(res.data);
     }).catch(() => {});
   }, []);
 
@@ -190,7 +196,7 @@ export default function Dashboard() {
     const kw = newKeyword.trim();
     if (!kw) return;
     try {
-      const res = await axios.post(`${API}/keywords`, { keyword: kw });
+      const res = await api.post(`${API}/keywords`, { keyword: kw });
       setCustomKeywords(prev => [...prev, res.data]);
       setSelectedKeywords(prev => [...prev, kw]);
       setNewKeyword("");
@@ -200,7 +206,7 @@ export default function Dashboard() {
 
   const removeCustomKeyword = async (id, keyword) => {
     try {
-      await axios.delete(`${API}/keywords/${id}`);
+      await api.delete(`${API}/keywords/${id}`);
       setCustomKeywords(prev => prev.filter(k => k.id !== id));
       setSelectedKeywords(prev => prev.filter(k => k !== keyword));
     } catch (e) { console.error(e); }
@@ -210,7 +216,7 @@ export default function Dashboard() {
   const handleSaveSearch = async () => {
     if (!saveSearchName.trim()) return;
     try {
-      const res = await axios.post(`${API}/saved-searches`, {
+      const res = await api.post(`${API}/saved-searches`, {
         name: saveSearchName.trim(), query, keywords: selectedKeywords,
         sources: selectedSources, mode,
       });
@@ -230,7 +236,7 @@ export default function Dashboard() {
 
   const deleteSavedSearch = async (id, e) => {
     e.stopPropagation();
-    await axios.delete(`${API}/saved-searches/${id}`);
+    await api.delete(`${API}/saved-searches/${id}`);
     setSavedSearches(prev => prev.filter(s => s.id !== id));
   };
 
@@ -245,7 +251,7 @@ export default function Dashboard() {
     setRelevanceFilter("all");
     setCurrentPage(1);
     try {
-      const res = await axios.post(`${API}/search`, {
+      const res = await api.post(`${API}/search`, {
         query, keywords: selectedKeywords, sources: selectedSources,
         mode, translate: true, max_results: 60,
       });
@@ -259,12 +265,24 @@ export default function Dashboard() {
     if (!results.length) return;
     setIsSummarizing(true);
     try {
-      const res = await axios.post(`${API}/ai/summary`, {
+      const res = await api.post(`${API}/ai/summary`, {
         items: results, query: query || selectedKeywords.join(", "),
       });
       setGlobalSummary(res.data.summary);
     } catch (e) { setGlobalSummary("Erreur lors de la génération du résumé."); }
     finally { setIsSummarizing(false); }
+  };
+
+  // ─── Veille auto ──────────────────────────────────────────────
+  const loadVeille = () => {
+    if (!lastVeille?.items) return;
+    setResults(lastVeille.items);
+    setResultCount(lastVeille.result_count);
+    setGlobalSummary("");
+    setSourceFilter("all");
+    setRelevanceFilter("all");
+    setCurrentPage(1);
+    setLastVeille(prev => ({ ...prev, loaded: true }));
   };
 
   // ─── Favorites ────────────────────────────────────────────────
@@ -273,16 +291,16 @@ export default function Dashboard() {
     if (alreadyFav) {
       // Find and delete
       try {
-        const res = await axios.get(`${API}/favorites`);
+        const res = await api.get(`${API}/favorites`);
         const fav = (res.data || []).find(f => f.item_id === item.id);
         if (fav) {
-          await axios.delete(`${API}/favorites/${fav.id}`);
+          await api.delete(`${API}/favorites/${fav.id}`);
           setFavoriteIds(prev => { const next = new Set(prev); next.delete(item.id); return next; });
         }
       } catch (e) { console.error(e); }
     } else {
       try {
-        await axios.post(`${API}/favorites`, { item_id: item.id, item, note: "" });
+        await api.post(`${API}/favorites`, { item_id: item.id, item, note: "" });
         setFavoriteIds(prev => new Set([...prev, item.id]));
       } catch (e) { console.error(e); }
     }
@@ -497,6 +515,32 @@ export default function Dashboard() {
           </button>
         )}
       </div>
+
+      {/* Veille Auto Banner */}
+      {lastVeille && !lastVeille.loaded && (
+        <div className="mb-4 flex items-center justify-between bg-yellow-500/5 border border-yellow-500/20 rounded-xl px-4 py-3">
+          <div className="flex items-center gap-3">
+            <RefreshCw size={14} className="text-yellow-400 flex-shrink-0" />
+            <div>
+              <span className="text-xs font-semibold text-yellow-300">Veille automatique disponible</span>
+              <span className="text-xs text-zinc-500 ml-2">
+                {formatDate(lastVeille.timestamp)} · {lastVeille.result_count} articles
+                {lastVeille.items?.filter(i => i.relevance_level === "high").length > 0 && (
+                  <span className="ml-1 text-yellow-400 font-medium">
+                    · {lastVeille.items.filter(i => i.relevance_level === "high").length} high
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={loadVeille}
+            className="text-xs font-semibold text-yellow-300 bg-yellow-500/10 border border-yellow-500/20 px-3 py-1.5 rounded-lg hover:bg-yellow-500/20 transition-all"
+          >
+            Charger →
+          </button>
+        </div>
+      )}
 
       {/* Saved Searches Panel */}
       {showSavedPanel && (

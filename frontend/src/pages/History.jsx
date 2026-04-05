@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { History as HistoryIcon, Trash2, ChevronRight, Calendar, Database, ExternalLink } from "lucide-react";
-import axios from "axios";
+import api from "../utils/api";
 import { Link } from "react-router-dom";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -40,7 +40,7 @@ export default function History() {
 
   const loadHistory = async () => {
     try {
-      const res = await axios.get(`${API}/history`);
+      const res = await api.get(`${API}/history`);
       setHistory(res.data || []);
     } catch (e) {
       console.error("History error:", e);
@@ -52,7 +52,7 @@ export default function History() {
   const handleDelete = async (id, e) => {
     e.stopPropagation();
     try {
-      await axios.delete(`${API}/history/${id}`);
+      await api.delete(`${API}/history/${id}`);
       setHistory(prev => prev.filter(h => h.id !== id));
       if (expandedId === id) setExpandedId(null);
     } catch (e) {
@@ -69,7 +69,7 @@ export default function History() {
     setExpandedId(item.id);
     setLoadingDetail(true);
     try {
-      const res = await axios.get(`${API}/history/${item.id}`);
+      const res = await api.get(`${API}/history/${item.id}`);
       setExpandedItems(res.data.items || []);
     } catch (e) {
       setExpandedItems([]);

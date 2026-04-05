@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Heart, Search, Trash2, ExternalLink, Edit3, Check, X, StickyNote } from "lucide-react";
-import axios from "axios";
+import api from "../utils/api";
 import { Link } from "react-router-dom";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -38,7 +38,7 @@ export default function Favorites() {
 
   const loadFavorites = async () => {
     try {
-      const res = await axios.get(`${API}/favorites`);
+      const res = await api.get(`${API}/favorites`);
       setFavorites(res.data || []);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
@@ -46,7 +46,7 @@ export default function Favorites() {
 
   const handleDelete = async (id) => {
     try {
-      await axios.delete(`${API}/favorites/${id}`);
+      await api.delete(`${API}/favorites/${id}`);
       setFavorites(prev => prev.filter(f => f.id !== id));
     } catch (e) { console.error(e); }
   };
@@ -58,7 +58,7 @@ export default function Favorites() {
 
   const saveNote = async (id) => {
     try {
-      await axios.put(`${API}/favorites/${id}`, { note: noteText });
+      await api.put(`${API}/favorites/${id}`, { note: noteText });
       setFavorites(prev => prev.map(f => f.id === id ? { ...f, note: noteText } : f));
       setEditingId(null);
     } catch (e) { console.error(e); }

@@ -60,7 +60,7 @@ class SettingsModel(BaseModel):
     default_sources: List[str] = ["hackernews", "reddit", "arxiv", "github"]
     default_mode: str = "scraping"
     ai_provider: str = "anthropic"
-    ai_model: str = "claude-4-sonnet-20250514"
+    ai_model: str = "claude-haiku-4-5-20251001"
 
 
 # ─── Modèles de validation pour les endpoints d'écriture ─────────────────────
@@ -104,3 +104,32 @@ class DigestConfigUpdate(BaseModel):
     keywords: List[str] = []
     mode: str = "scraping"
     query: str = ""
+
+
+class VeilleAutoConfig(BaseModel):
+    enabled: bool = False
+    hour: int = Field(8, ge=0, le=23)
+    minute: int = Field(0, ge=0, le=59)
+    sources: List[str] = ["hackernews", "reddit", "arxiv", "github", "web"]
+    keywords: List[str] = []
+    mode: str = "scraping"
+    query: str = ""
+    max_results: int = Field(50, ge=10, le=100)
+
+
+# ─── Auth ─────────────────────────────────────────────────────────────────────
+
+class UserCreate(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=8)
+
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    username: str
