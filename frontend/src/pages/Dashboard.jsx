@@ -495,6 +495,15 @@ export default function Dashboard() {
     acc[r.source] = (acc[r.source] || 0) + 1; return acc;
   }, {}), [results]);
 
+  const stats = useMemo(() => {
+    if (!results.length) return null;
+    const high = results.filter(r => r.relevance_level === "high").length;
+    const medium = results.filter(r => r.relevance_level === "medium").length;
+    const low = results.filter(r => r.relevance_level === "low").length;
+    const topSource = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1])[0];
+    return { total: results.length, high, medium, low, topSource };
+  }, [results, sourceCounts]);
+
   const allKeywords = [...DEFAULT_KEYWORDS, ...customKeywords.map(k => k.keyword)];
 
   return (
@@ -539,6 +548,52 @@ export default function Dashboard() {
           >
             Charger →
           </button>
+        </div>
+      )}
+
+      {/* Stats Bar */}
+      {stats && (
+        <div className="mb-4 flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs">
+            <TrendingUp size={13} className="text-zinc-400" />
+            <span className="text-zinc-300 font-semibold">{stats.total}</span>
+            <span className="text-zinc-600">articles</span>
+          </div>
+          <div
+            onClick={() => { setRelevanceFilter("high"); setCurrentPage(1); }}
+            className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs cursor-pointer hover:border-yellow-500/40 transition-all group"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 flex-shrink-0" />
+            <span className="text-yellow-300 font-semibold group-hover:text-yellow-200">{stats.high}</span>
+            <span className="text-zinc-600">high</span>
+          </div>
+          <div
+            onClick={() => { setRelevanceFilter("medium"); setCurrentPage(1); }}
+            className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs cursor-pointer hover:border-cyan-500/40 transition-all group"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 flex-shrink-0" />
+            <span className="text-cyan-300 font-semibold group-hover:text-cyan-200">{stats.medium}</span>
+            <span className="text-zinc-600">medium</span>
+          </div>
+          <div
+            onClick={() => { setRelevanceFilter("low"); setCurrentPage(1); }}
+            className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs cursor-pointer hover:border-zinc-500/40 transition-all group"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-500 flex-shrink-0" />
+            <span className="text-zinc-400 font-semibold group-hover:text-zinc-300">{stats.low}</span>
+            <span className="text-zinc-600">low</span>
+          </div>
+          {stats.topSource && (
+            <div
+              onClick={() => { setSourceFilter(stats.topSource[0]); setCurrentPage(1); }}
+              className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs cursor-pointer hover:border-zinc-600 transition-all ml-auto"
+            >
+              <Zap size={12} className="text-zinc-500" />
+              <span className="text-zinc-500">Top source :</span>
+              <span className="text-zinc-300 font-semibold capitalize">{SOURCE_CONFIG[stats.topSource[0]]?.label || stats.topSource[0]}</span>
+              <span className="text-zinc-600">({stats.topSource[1]})</span>
+            </div>
+          )}
         </div>
       )}
 
