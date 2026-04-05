@@ -1,6 +1,7 @@
 import "@/App.css";
 import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Menu } from "lucide-react";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
@@ -19,6 +20,7 @@ function ProtectedRoute({ children }) {
 
 function App() {
   const [showSplash, setShowSplash] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   if (showSplash) {
     return <Splash onEnter={() => setShowSplash(false)} />;
@@ -37,8 +39,17 @@ function App() {
           <Route path="/*" element={
             <ProtectedRoute>
               <div className="flex min-h-screen">
-                <Sidebar />
-                <main className="flex-1 ml-[260px] min-h-screen">
+                <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                <main className="flex-1 md:ml-[260px] min-h-screen">
+                  {/* Hamburger — mobile only */}
+                  <button
+                    className="md:hidden fixed top-4 left-4 z-30 p-2 rounded-lg"
+                    style={{ background: "rgba(4, 10, 14, 0.85)", border: "1px solid rgba(34, 200, 220, 0.2)" }}
+                    onClick={() => setSidebarOpen(true)}
+                    aria-label="Ouvrir le menu"
+                  >
+                    <Menu size={18} style={{ color: "#67e8f9" }} />
+                  </button>
                   <Routes>
                     <Route path="/" element={<Navigate to="/dashboard" replace />} />
                     <Route path="/dashboard" element={<Dashboard />} />
