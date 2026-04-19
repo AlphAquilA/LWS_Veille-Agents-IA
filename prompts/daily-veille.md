@@ -69,13 +69,27 @@ curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" 
 
 **Si le message > 4096 caractères**, splitter intelligemment entre deux articles (jamais au milieu d'un article). Envoyer en plusieurs messages séquentiels.
 
-## 7. Vérification
+## 7. Envoi email
+
+Envoie le même digest par email via le connecteur Gmail disponible dans l'environnement.
+
+- **Destinataire** : sebgaudy@gmail.com
+- **Objet** : `🔍 Veille IA — Lumenia Web Studio — [DATE]`
+  (remplacer [DATE] par la date du jour au format JJ/MM/YYYY)
+- **Corps** : le digest complet en HTML (convertir le markdown en HTML propre pour un rendu lisible dans Gmail)
+- **Format** : HTML avec style sobre (titres en gras, liens cliquables, séparateurs entre articles)
+
+L'envoi email doit être indépendant de l'envoi Telegram : si l'un échoue, l'autre doit continuer.
+
+## 8. Vérification
 
 Vérifier que :
 - Le code de retour HTTP Telegram est `200`
-- Le JSON de réponse contient `"ok": true`
+- Le JSON de réponse Telegram contient `"ok": true`
+- L'email Gmail a bien été envoyé (statut de retour du connecteur)
 
-En cas d'échec, retry avec backoff exponentiel (2s, 4s, 8s — max 3 tentatives).
+En cas d'échec Telegram, retry avec backoff exponentiel (2s, 4s, 8s — max 3 tentatives).
+En cas d'échec Gmail, logger l'erreur et continuer (ne pas bloquer la routine).
 
 ## Contraintes
 
